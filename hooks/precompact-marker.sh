@@ -1,4 +1,5 @@
 #!/bin/bash
+_jqc="${BASH_SOURCE[0]%/*}"; [ "$_jqc" != "${BASH_SOURCE[0]}" ] || _jqc=.; . "$_jqc/env-compat.sh" 2>/dev/null || true   # machine differences (jq line endings on Windows, ...)
 # precompact-marker.sh — record that a compaction is occurring (GENERIC).
 #
 # Fires on PreCompact (a distinct event from Stop/SubagentStop, so it still fires

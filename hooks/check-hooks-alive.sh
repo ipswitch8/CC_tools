@@ -18,6 +18,15 @@ BASE="$(resolve_pipeline_base "$SID")"; [ -n "$BASE" ] || BASE=".claude"
 HB="${BASE}/hook-heartbeat"
 LC="${BASE}/last-compact"
 
+# Audit W10: a misresolved base used to read as ALIVE ("no compaction
+# recorded"). If the resolved base holds no pipeline at all, say so and exit 2
+# (indeterminate) instead of certifying a state this check cannot see.
+if [ ! -f "${BASE}/pipeline.json" ]; then
+  echo "UNRESOLVED: no pipeline at base=$BASE (wrong cwd, or no pipeline for this session)."
+  echo "            Liveness cannot be assessed from here. cd to the pipeline root and re-run."
+  exit 2
+fi
+
 [ -f "$LC" ] || { echo "ALIVE: no compaction recorded (base=$BASE)"; exit 0; }
 LC_T=$(cat "$LC" 2>/dev/null || echo 0)
 HB_T=0

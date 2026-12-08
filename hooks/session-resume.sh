@@ -1,67 +1,58 @@
-#!/bin/bash
-# .claude/hooks/session-resume.sh
+#!/usr/bin/env bash
+_jqc="${BASH_SOURCE[0]%/*}"; [ "$_jqc" != "${BASH_SOURCE[0]}" ] || _jqc=.; . "$_jqc/env-compat.sh" 2>/dev/null || true   # machine differences (jq line endings on Windows, ...)
+# session-resume.sh
 #
-# Fires on SessionStart (trigger: "init").
-# If a pipeline is in progress, reinjects current state into context so
-# Claude knows exactly where execution left off after a session restart.
+# Fires on SessionStart when a session starts, resumes or continues after a
+# compaction (payload field `source`: startup | resume | compact). Earlier
+# versions tested a field named `trigger`, which SessionStart does not send, so
+# this hook never produced output.
+#
+# If this session has an unfinished pipeline, it re-states where the pipeline
+# stands, the next action, and the standing rules. After a compaction this is
+# the only thing that puts the rules back in front of the model before it acts,
+# so it emits the same digest as the prompt hook (gate-rules-lib.sh), not a
+# shorter private version. The pipeline is found from the current directory or
+# any directory above it.
 #
 # Hook event: SessionStart
+set -uo pipefail
 
-set -euo pipefail
-
-BLOB=$(cat)
-TRIGGER=$(echo "$BLOB" | jq -r '.trigger // ""')
-
-if [ "$TRIGGER" != "init" ]; then
-  exit 0
-fi
-
-# Resolve the per-session pipeline base (namespaced, id defaults to session id).
-# The old literal "<id>" placeholder never resolved, so resume never fired.
+command -v jq >/dev/null 2>&1 || exit 0
+BLOB=$(cat 2>/dev/null || true)
+TRIGGER=$(printf '%s' "$BLOB" | jq -r '.source // .trigger // ""' 2>/dev/null || echo "")
+case "$TRIGGER" in
+  startup|resume|compact|init) ;;
+  *) exit 0 ;;
+esac
 _SID=$(printf '%s' "$BLOB" | jq -r '.session_id // ""' 2>/dev/null || echo "")
-if [ -f "$(dirname "${BASH_SOURCE[0]}")/pipeline-lib.sh" ]; then
-  . "$(dirname "${BASH_SOURCE[0]}")/pipeline-lib.sh"
-  _BASE=$(resolve_pipeline_base "$_SID" 2>/dev/null || echo ".claude")
-else _BASE=".claude"; fi
-[ -n "$_BASE" ] || _BASE=".claude"
-STATE_FILE="$_BASE/phase-""state.json"
-PIPELINE_FILE="$_BASE/pipeline.json"
+_CWD=$(printf '%s' "$BLOB" | jq -r '.cwd // ""' 2>/dev/null || echo "")
+[ -n "$_CWD" ] || _CWD="$PWD"
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)" || exit 0
+# shellcheck source=/dev/null
+. "$HERE/pipeline-lib.sh" 2>/dev/null || exit 0
+# shellcheck source=/dev/null
+. "$HERE/gate-rules-lib.sh" 2>/dev/null || exit 0
 
-if [ ! -f "$STATE_FILE" ] || [ ! -f "$PIPELINE_FILE" ]; then
-  exit 0
-fi
+BASE="$(gr_base "$_SID" "$_CWD")"
+[ -n "$BASE" ] || exit 0
+STATE="$(gr_state "$BASE")"
+case "$STATE" in ''|*"phases complete."*) exit 0 ;; esac
 
-IDX=$(jq -r '.current_phase_index // 0' "$STATE_FILE" 2>/dev/null || echo "0")
-TOTAL=$(jq '.phases | length' "$PIPELINE_FILE" 2>/dev/null || echo "0")
+case "$TRIGGER" in
+  compact) HOW="The conversation was just compacted. What you remember of the pipeline is a summary; this is its actual state." ;;
+  resume)  HOW="This session was resumed mid-pipeline." ;;
+  *)       HOW="This session has an unfinished pipeline." ;;
+esac
+TASK=$(jq -r '.task // "unknown task"' "$BASE/pipeline.json" 2>/dev/null | head -c 400)
 
-# Pipeline complete — nothing to resume
-if [ "$IDX" -ge "$TOTAL" ]; then
-  exit 0
-fi
-
-PHASE_NAME=$(jq -r ".phases[$IDX].name" "$PIPELINE_FILE")
-PHASE_DESC=$(jq -r ".phases[$IDX].description // \"\"" "$PIPELINE_FILE")
-COMPLETED=$(jq -r '[.phases_complete[]] | if length == 0 then "none" else join(", ") end' "$STATE_FILE" 2>/dev/null || echo "none")
-GATE_RESULTS=$(jq -c '.current_gate_results // {}' "$STATE_FILE")
-
-NEXT_GATE=$(jq -r \
-  --argjson idx "$IDX" \
-  --argjson results "$GATE_RESULTS" \
-  '.phases[$idx].gate_agents | map(select(. as $a | ($results[$a] // false) != true)) | first // "none"' \
-  "$PIPELINE_FILE" 2>/dev/null || echo "unknown")
-
-TASK=$(jq -r '.task // "unknown task"' "$PIPELINE_FILE")
-
-CONTEXT="📋 PIPELINE RESUME — Session restarted mid-execution.
-
+CONTEXT="PIPELINE RESUME. ${HOW}
 Task: ${TASK}
-Progress: Phase $((IDX + 1))/${TOTAL} — ${PHASE_NAME}
-Phases complete: ${COMPLETED}
-Current phase: ${PHASE_NAME} — ${PHASE_DESC}
-Next pending gate: ${NEXT_GATE}
+Plan: ${BASE}/pipeline.json (read it for the phases and acceptance criteria; do not restart completed phases).
 
-Read ${PIPELINE_FILE} for the full plan and ${STATE_FILE}
-for current gate results. Load agents/registry/manifest.json to identify needed
-shards. Resume from current phase — do not restart completed phases."
+${STATE}
 
-echo "{\"additionalContext\": \"${CONTEXT}\"}"
+$(gr_rules)"
+gr_mark_emitted "$BASE"
+pl_log "$BASE" session-resume told-model "event=SessionStart" "source=$TRIGGER" "chars=${#CONTEXT}"
+printf '%s' "$CONTEXT" | jq -Rs '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:.}}'
+exit 0

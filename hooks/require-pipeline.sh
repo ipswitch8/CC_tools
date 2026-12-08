@@ -1,4 +1,5 @@
 #!/bin/bash
+_jqc="${BASH_SOURCE[0]%/*}"; [ "$_jqc" != "${BASH_SOURCE[0]}" ] || _jqc=.; . "$_jqc/env-compat.sh" 2>/dev/null || true   # machine differences (jq line endings on Windows, ...)
 # .claude/hooks/require-pipeline.sh
 #
 # Fires on UserPromptSubmit.
@@ -16,14 +17,12 @@ PROMPT=$(echo "$BLOB" | jq -r '.prompt // ""')
 # ── Skip short / conversational prompts ──────────────────────────────────────
 WORD_COUNT=$(echo "$PROMPT" | wc -w)
 if [ "$WORD_COUNT" -lt 8 ]; then
-  echo '{"action": "allow"}'
   exit 0
 fi
 
 # ── Skip pipeline management prompts (avoid loops) ───────────────────────────
 LOWER=$(echo "$PROMPT" | tr '[:upper:]' '[:lower:]')
 if echo "$LOWER" | grep -qE "pipeline\.json|phase-state|planner agent|gate_results"; then
-  echo '{"action": "allow"}'
   exit 0
 fi
 
@@ -44,7 +43,6 @@ if [ -f "$STATE_FILE" ] && [ -f "$PIPELINE_FILE" ]; then
   IDX=$(jq -r '.current_phase_index // 0' "$STATE_FILE" 2>/dev/null || echo "0")
   TOTAL=$(jq '.phases | length' "$PIPELINE_FILE" 2>/dev/null || echo "0")
   if [ "$IDX" -lt "$TOTAL" ]; then
-    echo '{"action": "allow"}'
     exit 0
   fi
 fi
@@ -61,12 +59,10 @@ PHASE_SIGNALS=$(echo "$LOWER" | grep -oE \
   2>/dev/null | wc -l || true)
 
 if [ "${PHASE_SIGNALS:-0}" -lt 2 ]; then
-  echo '{"action": "allow"}'
   exit 0
 fi
 
 # ── Multi-phase task, no active pipeline ─────────────────────────────────────
-echo '{
-  "action": "allow",
-  "systemMessage": "⚠️  This looks like a multi-phase task. MANDATORY: read agents/registry/manifest.json, load the pipeline and meta shards, then invoke the planner agent with the full task description before writing any code. Do not skip this step."
-}'
+# Audit W13: documented UserPromptSubmit schema; the old top-level "action"
+# form was non-schema and its text landed in context as noise.
+jq -cn '{hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:"⚠️ This looks like a multi-phase task. MANDATORY: read ~/.claude/agents/registry/manifest.json, load the pipeline and meta shards, then invoke the planner agent with the full task description before writing any code. Do not skip this step."}}'

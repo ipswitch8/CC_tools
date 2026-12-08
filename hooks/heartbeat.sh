@@ -1,4 +1,5 @@
 #!/bin/bash
+_jqc="${BASH_SOURCE[0]%/*}"; [ "$_jqc" != "${BASH_SOURCE[0]}" ] || _jqc=.; . "$_jqc/env-compat.sh" 2>/dev/null || true   # machine differences (jq line endings on Windows, ...)
 # heartbeat.sh — proof-of-life for Stop/SubagentStop hook delivery (GENERIC).
 #
 # Fires on Stop and SubagentStop. Writes a line

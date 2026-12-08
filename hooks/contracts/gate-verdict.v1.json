@@ -1,0 +1,165 @@
+{
+  "$id": "gate-verdict/1",
+  "title": "Gate verdict",
+  "description": "What a gate agent submits through emit-gate-verdict.sh. Fields under 'recorded' are filled in by the emitter and the hooks, never by the agent. Checked by contract-validate.sh, which supports the keywords used here: type, enum, required, properties, additionalProperties, items, minItems, minLength, maxLength, pattern.",
+  "type": "object",
+  "required": [
+    "contract",
+    "verdict",
+    "summary",
+    "findings",
+    "evidence",
+    "recorded"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "type": "string",
+      "enum": [
+        "gate-verdict/1"
+      ]
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 600
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "severity",
+          "what"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "blocker",
+              "major",
+              "minor",
+              "info"
+            ]
+          },
+          "what": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "where": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "criterion": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "junit_xml",
+        "target_test"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "junit_xml": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target_test": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[^/]*$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "full",
+            "targeted"
+          ]
+        },
+        "tests": {
+          "type": "integer"
+        },
+        "known_reds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "recorded": {
+      "type": "object",
+      "required": [
+        "pipeline_id",
+        "phase_id",
+        "agent",
+        "at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pipeline_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "agent": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+$"
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T"
+        },
+        "interface": {
+          "type": "string",
+          "enum": [
+            "flags",
+            "positional"
+          ]
+        },
+        "tree": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        }
+      }
+    }
+  }
+}
