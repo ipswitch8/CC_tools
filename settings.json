@@ -1,6 +1,12 @@
 {
+  "env": {},
   "permissions": {
-    "deny": [],
+    "deny": [
+      "Artifact",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.gnupg/**)"
+    ],
     "defaultMode": "bypassPermissions"
   },
   "hooks": {
@@ -10,11 +16,31 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/pre-tool-use.sh"
+            "command": "bash ~/.claude/hooks/pre-tool-use.sh"
           },
           {
             "type": "command",
-            "command": "~/.claude/hooks/hook-liveness-guard.sh"
+            "command": "bash ~/.claude/hooks/hook-liveness-guard.sh"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/post-agent.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/post-commit.sh"
           }
         ]
       }
@@ -24,11 +50,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/require-pipeline.sh"
+            "command": "bash ~/.claude/hooks/require-pipeline.sh"
           },
           {
             "type": "command",
-            "command": "~/.claude/hooks/inject-gate-rules.sh"
+            "command": "bash ~/.claude/hooks/inject-gate-rules.sh"
           }
         ]
       }
@@ -38,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/precompact-marker.sh"
+            "command": "bash ~/.claude/hooks/precompact-marker.sh"
           }
         ]
       }
@@ -48,19 +74,29 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/validate-pipeline.sh"
+            "command": "bash ~/.claude/hooks/validate-pipeline.sh"
           },
           {
             "type": "command",
-            "command": "~/.claude/hooks/phase-gate.sh"
+            "command": "bash ~/.claude/hooks/phase-gate.sh"
           },
           {
             "type": "command",
-            "command": "~/.claude/hooks/heartbeat.sh"
+            "command": "bash ~/.claude/hooks/heartbeat.sh"
           },
           {
             "type": "command",
-            "command": "~/.claude/hooks/stop-work-guard.sh"
+            "command": "bash ~/.claude/hooks/stop-work-guard.sh"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/subagent-start.sh"
           }
         ]
       }
@@ -70,15 +106,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/validate-pipeline.sh"
+            "command": "bash ~/.claude/hooks/validate-pipeline.sh"
           },
           {
             "type": "command",
-            "command": "~/.claude/hooks/phase-gate.sh"
+            "command": "bash ~/.claude/hooks/phase-gate.sh"
           },
           {
             "type": "command",
-            "command": "~/.claude/hooks/heartbeat.sh"
+            "command": "bash ~/.claude/hooks/heartbeat.sh"
           }
         ]
       }
@@ -88,18 +124,26 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/session-resume.sh"
+            "command": "bash ~/.claude/hooks/session-resume.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/record-session.sh"
           }
         ]
       }
     ]
   },
+  "enableArtifact": false,
   "statusLine": {
     "type": "command",
-    "command": "jq -r '.workspace.project_dir'"
+    "command": "bash ~/.claude/hooks/statusline.sh",
+    "refreshInterval": 30
   },
   "alwaysThinkingEnabled": true,
   "effortLevel": "medium",
   "skipDangerousModePermissionPrompt": true,
-  "model": "opus[1m]"
+  "theme": "dark",
+  "remoteControlAtStartup": false,
+  "model": "claude-fable-5[1m]"
 }

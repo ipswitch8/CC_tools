@@ -1,0 +1,85 @@
+What each Stop hook does when the session ends its turn at a phase boundary.
+Hooks are fed the payloads Claude Code sends; no live session. Script: phase-transition-test.sh
+
+===== ORIGINAL HOOKS
+hooks: /home/claude/env/hooks
+A. Phase 1: every gate has passed, nothing committed yet. The model ends its turn.   ledger: index 0
+      gate hook  : lets the turn end; model is told nothing (user sees: OK All gates passed for P1 (phase-1). Commit the verified work now (e....)
+      stop guard : BLOCKS the stop, and tells the model: "STOP=FAIL — the pipeline is not finished and no gate is pending. / Pipeline : <sandbox>/ws..."
+B. Phase 1: gates passed and the work is committed. The model ends its turn ('phase 1 complete').
+      gate hook  : lets the turn end; model is told nothing (user sees: OK Commit detected; advanced to phase 2/3: P2 (completed: phase-1)....)
+      stop guard : BLOCKS the stop, and tells the model: "STOP=FAIL — the pipeline is not finished and no gate is pending. / Pipeline : <sandbox>/ws..."
+      ledger after: index 1
+C. The model ends its turn again straight away, nothing changed (stop_hook_active=true).
+      gate hook  : lets the turn end; model is told nothing
+      stop guard : lets the turn end; model is told nothing
+C2. LATER IN THE SAME TURN (stop_hook_active is still true): phase 2 gated and committed; the model ends its turn.
+      gate hook  : lets the turn end; model is told nothing
+      stop guard : lets the turn end; model is told nothing
+      ledger after: index 1   (2 = moved on to phase 3)
+D. As B, but the shell is in a subdirectory (src/).
+      gate hook  : lets the turn end; model is told nothing
+      stop guard : BLOCKS the stop, and tells the model: "STOP=FAIL — the pipeline is not finished and no gate is pending. / Pipeline : <sandbox>/ws..."
+      ledger after: index 0
+E. Phase 2, no work done; the model ends its turn on four separate turns.
+    turn 1:
+      gate hook  : lets the turn end; model is told nothing (user sees: GATE P2 (phase 2/3) - gate 0/2: invoke 'karen'. The gate must WRITE .c...)
+      stop guard : BLOCKS the stop, and tells the model: "STOP=FAIL — the pipeline is not finished and no gate is pending. / Pipeline : <sandbox>/ws..."
+    turn 2:
+      gate hook  : lets the turn end; model is told nothing (user sees: GATE P2 (phase 2/3) - gate 0/2: invoke 'karen'. The gate must WRITE .c...)
+      stop guard : BLOCKS the stop, and tells the model: "STOP=FAIL — the pipeline is not finished and no gate is pending. / Pipeline : <sandbox>/ws..."
+    turn 3:
+      gate hook  : lets the turn end; model is told nothing (user sees: GATE P2 (phase 2/3) - gate 0/2: invoke 'karen'. The gate must WRITE .c...)
+      stop guard : lets the turn end; model is told nothing (user sees: work-guard: pipeline-progress check has nagged 3 times on phase 2/3 an...)
+    turn 4:
+      gate hook  : lets the turn end; model is told nothing (user sees: GATE P2 (phase 2/3) - gate 0/2: invoke 'karen'. The gate must WRITE .c...)
+      stop guard : lets the turn end; model is told nothing
+
+===== REVISION 5
+hooks: /home/claude/ts/hooks
+A. Phase 1: every gate has passed, nothing committed yet. The model ends its turn.   ledger: index 0
+      gate hook  : CONTINUES the turn, and tells the model: "PIPELINE demo: phase 1 of 3, "P1" (phase-1). / NEXT: All gates have passed. COMMIT this phase now (git add, then git commit, in the pipeline repository), changing nothing first. The phase advances as soon as the commit is seen; then start phase 2 of 3 ("P2") in this same turn. A finished phase is not a finished pipeline, and no "
+      stop guard : BLOCKS the stop, and tells the model: "STOP=FAIL — the pipeline is not finished and no gate is pending. / Pipeline : <sandbox>/ws..."
+B. Phase 1: gates passed and the work is committed. The model ends its turn ('phase 1 complete').
+      gate hook  : CONTINUES the turn, and tells the model: "PIPELINE demo: phase 2 of 3, "P2" (phase-2). / NEXT: Finish this phase's work, then invoke 'karen'. Gates run one at a time, in the listed order, never in the background."
+      stop guard : BLOCKS the stop, and tells the model: "STOP=FAIL — the pipeline is not finished and no gate is pending. / Pipeline : <sandbox>/ws..."
+      ledger after: index 1
+C. The model ends its turn again straight away, nothing changed (stop_hook_active=true).
+      gate hook  : lets the turn end; model is told nothing (user sees: GATE P2 (phase 2/3) - gate 0/2: invoke 'karen'. The gate must WRITE .c...)
+      stop guard : lets the turn end; model is told nothing
+C2. LATER IN THE SAME TURN (stop_hook_active is still true): phase 2 gated and committed; the model ends its turn.
+      gate hook  : CONTINUES the turn, and tells the model: "PIPELINE demo: phase 3 of 3, "P3" (phase-3). / NEXT: Finish this phase's work, then invoke 'karen'. Gates run one at a time, in the listed order, never in the background."
+      stop guard : lets the turn end; model is told nothing
+      ledger after: index 2   (2 = moved on to phase 3)
+D. As B, but the shell is in a subdirectory (src/).
+      gate hook  : CONTINUES the turn, and tells the model: "PIPELINE demo: phase 2 of 3, "P2" (phase-2). / NEXT: Finish this phase's work, then invoke 'karen'. Gates run one at a time, in the listed order, never in the background."
+      stop guard : BLOCKS the stop, and tells the model: "STOP=FAIL — the pipeline is not finished and no gate is pending. / Pipeline : <sandbox>/ws..."
+      ledger after: index 1
+E. Phase 2, no work done; the model ends its turn on four separate turns.
+    turn 1:
+      gate hook  : lets the turn end; model is told nothing (user sees: GATE P2 (phase 2/3) - gate 0/2: invoke 'karen'. The gate must WRITE .c...)
+      stop guard : BLOCKS the stop, and tells the model: "STOP=FAIL — the pipeline is not finished and no gate is pending. / Pipeline : <sandbox>/ws..."
+    turn 2:
+      gate hook  : lets the turn end; model is told nothing (user sees: GATE P2 (phase 2/3) - gate 0/2: invoke 'karen'. The gate must WRITE .c...)
+      stop guard : BLOCKS the stop, and tells the model: "STOP=FAIL — the pipeline is not finished and no gate is pending. / Pipeline : <sandbox>/ws..."
+    turn 3:
+      gate hook  : lets the turn end; model is told nothing (user sees: GATE P2 (phase 2/3) - gate 0/2: invoke 'karen'. The gate must WRITE .c...)
+      stop guard : lets the turn end; model is told nothing (user sees: work-guard: pipeline-progress check has nagged 3 times on phase 2/3 an...)
+    turn 4:
+      gate hook  : lets the turn end; model is told nothing (user sees: GATE P2 (phase 2/3) - gate 0/2: invoke 'karen'. The gate must WRITE .c...)
+      stop guard : lets the turn end; model is told nothing
+G. (new set only) what the model is told straight after the commit command, with no stop at all:
+      | COMMIT SEEN: phase 1 is committed and the pipeline has moved to the next phase. Nothing needs a turn to end: the next phase starts now, in this turn.
+      | PIPELINE demo: phase 2 of 3, "P2" (phase-2).
+      | Gates:
+      |   - karen not run
+      |   - claim-check not run
+      | NEXT: Finish this phase's work, then invoke 'karen'. Gates run one at a time, in the listed order, never in the background.
+      ledger after: index 1
+F. (new set only) what the orchestrator is told when the LAST gate of phase 1 returns, before any stop:
+      | GATE RETURNED: 'claim-check'. This is what the gate hook has on record now (the gate's own prose is not what counts):
+      | PIPELINE demo: phase 1 of 3, "P1" (phase-1).
+      | Gates:
+      |   - karen PASSED
+      |   - claim-check PASSED
+      | NEXT: All gates have passed. COMMIT this phase now (git add, then git commit, in the pipeline repository), changing nothing first. The phase advances as soon as the commit is seen; then start phase 2 of 3 ("P2") in this same turn. A finishe
