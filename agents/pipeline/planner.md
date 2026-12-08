@@ -22,9 +22,34 @@ When invoked with a task description:
 2. For each phase, select gate agents based on what the phase produces:
    - `karen`           — always include FIRST; reality-checks actual vs claimed completion before formal validation. May pause to prompt the user. Always appears before `validator`.
    - `validator`       — always include after karen; verifies acceptance criteria
-   - `test-runner`     — include if the phase produces testable code
+   - `test-runner`     — include if the phase produces testable code. In every
+                         phase but the last it runs scoped to what the phase
+                         touched. **If any phase lists `test-runner`, the LAST
+                         phase must list it too**: there it runs the project's
+                         whole test suite, as the regression check for
+                         everything the pipeline changed. Earlier phases are
+                         never re-tested, so do not rely on them to catch a late
+                         regression. Plan the last phase so that a full run makes
+                         sense there (integration, clean-up or hardening, not a
+                         slice of new work that leaves the suite red). The
+                         pipeline validator adds the gate to the last phase if
+                         you leave it out.
    - `security-audit`  — include if the phase touches auth, secrets, config, or infra
    - `perf-benchmarks` — include if the phase affects performance-critical paths
+
+   Two optional fields per phase, for phases that list `test-runner`:
+   - `"known_reds": "<path>"` (or a list of paths, relative to the project
+     root) — only if the test fixture this phase runs ALREADY has a known-reds
+     baseline in the repository: a committed file listing tests that are known
+     to fail. Failing tests listed there are accepted; any other failure is
+     not. Never create a baseline, and never add to one, to make a plan
+     satisfiable: a baseline entry counts only as the file stood before the
+     pipeline started, and adding one is the user's decision. If you find no
+     baseline, leave the field out.
+   - `"expected_run_minutes": <whole number>` — only if the project documents
+     how long the phase's test run takes (a README, a CI configuration, a note
+     from the user). It tells the gate how long to expect on the first run;
+     later runs go by the recorded times. Do not guess a number.
 
 3. Write the complete pipeline to the NAMESPACED path
    `.claude/pipelines/<pipeline-id>/pipeline.json`, where `<pipeline-id>` is the

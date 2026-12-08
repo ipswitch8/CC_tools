@@ -54,8 +54,15 @@ done
 3. Do NOT write to the pipeline state file directly — the pre-tool-use hook
    blocks it. The gate hook reads an artifact, not your prose.
 
-4. As your FINAL action, emit the verdict artifact:
-       ~/.claude/hooks/emit-gate-verdict.sh <phase-id> security-audit PASS|FAIL --pipeline <pipeline-id>
+4. As your FINAL action, submit the verdict:
+       bash ~/.claude/hooks/emit-gate-verdict.sh --pipeline <pipeline-id> --phase <phase-id> --agent security-audit \
+         --verdict PASS|FAIL --summary "<one sentence>" \
+         [--finding "<severity>: <file>:<line> <what>"]...
+   The command with the ids already filled in is given to you when you start;
+   use that one. A FAIL needs at least one --finding (repeat the flag, one per
+   finding; severity is blocker, major, minor or info). If the command refuses,
+   it prints the reason: correct it and run it again. Do not write files under
+   gate-artifacts/ yourself, and do not ask the orchestrator to submit for you.
    Use PASS if there are no critical/high-severity findings, FAIL otherwise.
    Above it, list each finding (file, line, severity) and a `VERDICT:` summary
    line. Findings in test files or `.example` files are informational only.

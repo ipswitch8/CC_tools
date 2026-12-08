@@ -1,12 +1,12 @@
 {
   "version": 2,
-  "total_agents": 114,
+  "total_agents": 115,
   "description": "Read this file first. Identify which shards are relevant to the task and load only those. Do not load all shards at once. The pipeline shard and meta shard should be loaded for any complex or multi-phase task.",
   "shards": {
     "pipeline": {
       "file": "shards/pipeline.json",
-      "agent_count": 5,
-      "description": "Pipeline planning and phase gate agents: planner, validator, test-runner, security-audit, perf-benchmarks",
+      "agent_count": 6,
+      "description": "Pipeline planning and phase gate agents: planner, validator, test-runner, security-audit, perf-benchmarks, claim-check",
       "load_when": [
         "multi-phase task",
         "phased execution",

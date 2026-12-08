@@ -5,7 +5,12 @@
     "model": "sonnet",
     "tier": "pipeline",
     "file_path": "~/.claude/agents/pipeline/planner.md",
-    "tools": ["Read", "Grep", "Glob", "Write"],
+    "tools": [
+      "Read",
+      "Grep",
+      "Glob",
+      "Write"
+    ],
     "capabilities": [
       "pipeline-planning",
       "phase-sequencing",
@@ -19,18 +24,30 @@
       "complex multi-step implementation",
       "first X then Y then Z structure"
     ],
-    "always_before": ["any phase execution"],
-    "produces": [".claude/pipelines/<pipeline-id>/pipeline.json", ".claude/pipelines/<pipeline-id>/phase-state.json"],
+    "always_before": [
+      "any phase execution"
+    ],
+    "produces": [
+      ".claude/pipelines/<pipeline-id>/pipeline.json",
+      ".claude/pipelines/<pipeline-id>/phase-state.json"
+    ],
     "test_types": [],
-    "limitations": ["planning only — does not implement"]
+    "limitations": [
+      "planning only — does not implement"
+    ]
   },
   "validator": {
     "name": "validator",
-    "description": "Phase gate agent that verifies a completed phase meets its acceptance criteria before the next phase begins. Always the first gate agent in every phase.",
+    "description": "Phase gate agent that verifies a completed phase meets its acceptance criteria before the next phase begins. A gate agent in every phase; gates run in the order the phase lists them.",
     "model": "sonnet",
     "tier": "pipeline",
     "file_path": "~/.claude/agents/pipeline/validator.md",
-    "tools": ["Read", "Grep", "Glob", "Bash"],
+    "tools": [
+      "Read",
+      "Grep",
+      "Glob",
+      "Bash"
+    ],
     "capabilities": [
       "acceptance-criteria-verification",
       "phase-output-validation",
@@ -43,7 +60,9 @@
       "phase work claims to be complete"
     ],
     "test_types": [],
-    "limitations": ["verification only — does not implement"]
+    "limitations": [
+      "verification only — does not implement"
+    ]
   },
   "test-runner": {
     "name": "test-runner",
@@ -51,20 +70,33 @@
     "model": "sonnet",
     "tier": "pipeline",
     "file_path": "~/.claude/agents/pipeline/test-runner.md",
-    "tools": ["Read", "Bash"],
+    "tools": [
+      "Read",
+      "Bash"
+    ],
     "capabilities": [
       "test-suite-execution",
       "coverage-reporting",
       "test-failure-diagnosis"
     ],
-    "technologies": ["jest", "pytest", "go-test", "cargo-test"],
+    "technologies": [
+      "jest",
+      "pytest",
+      "go-test",
+      "cargo-test"
+    ],
     "gate_role": true,
     "invoke_when": [
       "phase produces testable code",
       "between phases as gate agent"
     ],
-    "test_types": ["unit", "integration"],
-    "limitations": ["runs tests only — does not write them"]
+    "test_types": [
+      "unit",
+      "integration"
+    ],
+    "limitations": [
+      "runs tests only — does not write them"
+    ]
   },
   "security-audit": {
     "name": "security-audit",
@@ -72,14 +104,22 @@
     "model": "sonnet",
     "tier": "pipeline",
     "file_path": "~/.claude/agents/pipeline/security-audit.md",
-    "tools": ["Read", "Grep", "Glob", "Bash"],
+    "tools": [
+      "Read",
+      "Grep",
+      "Glob",
+      "Bash"
+    ],
     "capabilities": [
       "secrets-scanning",
       "dependency-vulnerability-audit",
       "env-file-exposure-check",
       "hardcoded-credential-detection"
     ],
-    "technologies": ["npm-audit", "pip-audit"],
+    "technologies": [
+      "npm-audit",
+      "pip-audit"
+    ],
     "gate_role": true,
     "invoke_when": [
       "phase touches authentication or secrets",
@@ -87,7 +127,9 @@
       "phase adds external integrations",
       "between phases as gate agent"
     ],
-    "test_types": ["security"],
+    "test_types": [
+      "security"
+    ],
     "limitations": []
   },
   "perf-benchmarks": {
@@ -96,20 +138,53 @@
     "model": "sonnet",
     "tier": "pipeline",
     "file_path": "~/.claude/agents/pipeline/perf-benchmarks.md",
-    "tools": ["Read", "Bash"],
+    "tools": [
+      "Read",
+      "Bash"
+    ],
     "capabilities": [
       "benchmark-execution",
       "performance-regression-detection",
       "baseline-comparison"
     ],
-    "technologies": ["jest-bench", "pytest-benchmark", "go-bench"],
+    "technologies": [
+      "jest-bench",
+      "pytest-benchmark",
+      "go-bench"
+    ],
     "gate_role": true,
     "invoke_when": [
       "phase affects hot paths or data processing",
       "phase modifies performance-critical code",
       "between phases as gate agent"
     ],
-    "test_types": ["performance"],
+    "test_types": [
+      "performance"
+    ],
     "limitations": []
+  },
+  "claim-check": {
+    "name": "claim-check",
+    "description": "Phase gate agent that points at the MECHANISM rather than the prose. For every human-readable claim the phase makes about behaviour, it names what would fail if that claim stopped being true. A claim with no answer is the finding. Appended automatically as the LAST gate of every phase by validate-pipeline.sh.",
+    "model": "sonnet",
+    "tier": "pipeline",
+    "file_path": "~/.claude/agents/pipeline/claim-check.md",
+    "tools": [
+      "Read",
+      "Grep",
+      "Glob",
+      "Bash"
+    ],
+    "capabilities": [
+      "claim-verification",
+      "mechanism-coupling",
+      "evidence-audit",
+      "false-green-detection"
+    ],
+    "technologies": [],
+    "invoke_when": [
+      "final gate of every phase (appended automatically by validate-pipeline.sh)",
+      "a phase record makes behavioural claims that need a mechanism named"
+    ]
   }
 }
