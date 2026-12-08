@@ -11,6 +11,17 @@
 # .tool_input.command shape with Bash, so the existing command-content
 # scans Just Work once the tool name is added.
 #
+# v3 (2026-12-07): "ask" decisions are emitted via jq in Claude Code's
+# documented PreToolUse format (hookSpecificOutput.permissionDecision).
+# The old top-level {"action": ...} output was not a recognized field,
+# and the network-command variant was split across two lines, producing
+# invalid JSON ("hook failed"), so no prompt was ever raised. The final
+# catch-all no longer emits {"action": "allow"}; it exits 0 silently so
+# the session's permission mode decides. Also rejoined the EXEC_TARGETS
+# grep, whose pattern had been split onto its own line: grep ran with no
+# pattern and the pattern ran as a command, so interpreter targets
+# (`python3 helper`, `bash script`) were never content-scanned.
+#
 # Hook event: PreToolUse
 
 set -euo pipefail
@@ -192,8 +203,8 @@ can issue Bash unlock tokens." >&2
           grep -E '\.(sh|py|bash|pl|rb|js|ps1|psm1|bat|cmd|php|lua|tcl)$|^\.?/' | \
           sort -u || true)
         EXEC_TARGETS=$(echo "$COMMAND" | \
-          grep -oP
-'(?:bash|sh|source|python|python3|perl|ruby|node|pwsh|powershell)\s+(?:-\S+\s+)*\K[^\s;|&"'\'']+' || true)
+          grep -oP \
+            '(?:bash|sh|source|python|python3|perl|ruby|node|pwsh|powershell)\s+(?:-\S+\s+)*\K[^\s;|&"'\'']+' || true)
         CAT_TARGETS=$(echo "$COMMAND" | \
           grep -oP '(?:cat|type|Get-Content)\s+\K[^\s;|&]+' || true)
 
@@ -376,6 +387,14 @@ if [[ "$TOOL_NAME" == "Bash" || "$TOOL_NAME" == "PowerShell" ]]; then
   done <<< "$ALL_PATHS"
 fi
 
+# Emit a PreToolUse "ask" decision. Built with jq so the reason text
+# (which may contain quotes, backticks or newlines from the command)
+# is always encoded as valid JSON.
+emit_ask() {
+  jq -nc --arg r "$1" \
+    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
+}
+
 # Internet-native tools
 INTERNET_TOOLS=(
   "WebFetch"
@@ -387,7 +406,7 @@ INTERNET_TOOLS=(
 
 for tool in "${INTERNET_TOOLS[@]}"; do
   if [ "$TOOL_NAME" = "$tool" ]; then
-    echo '{"action": "ask", "reason": "Internet access required -- approval needed."}'
+    emit_ask "Internet access required -- approval needed."
     exit 0
   fi
 done
@@ -416,13 +435,11 @@ if [ "$TOOL_NAME" = "Bash" ] || [ "$TOOL_NAME" = "PowerShell" ]; then
 
   for pattern in "${INTERNET_PATTERNS[@]}"; do
     if echo "$COMMAND" | grep -qF "$pattern"; then
-      echo "{\"action\": \"ask\", \"reason\": \"Network operation detected: \`${COMMAND:0:80}\` -- approval
-needed.\"}"
+      emit_ask "Network operation detected: \`${COMMAND:0:80}\` -- approval needed."
       exit 0
     fi
   done
 fi
 
-# All other tool uses: allow silently
-echo '{"action": "allow"}'
+# All other tool uses: no decision -- the session's permission mode decides
 exit 0
